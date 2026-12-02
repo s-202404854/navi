@@ -1,0 +1,2834 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+     <meta charset="UTF-8" />
+     <meta name="viewport"
+          content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+     <title>着いたとき、まだ元気 - 負担の少ないルート案内</title>
+     <!-- Bootstrap Icons（B案・C案ピクトグラム用） -->
+     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+     <style>
+          :root {
+               /* 目に優しく酔いにくい低刺激カラーパレット */
+               --bg-base: #F3F6F5;
+               --bg-card: #FFFFFF;
+               --bg-tint: #E6F1EF;
+               --primary: #2B7069;
+               --primary-dark: #215751;
+               --text-main: #243331;
+               --text-sub: #5E6E6C;
+               --text-muted: #889694;
+               --border-soft: #DCE5E3;
+               --border-card: #243331;
+
+               /* 状態バッジ用カラー（刺激を抑えたパステル調） */
+               --badge-good-bg: #E2F2EE;
+               --badge-good-text: #22635B;
+               --badge-mid-bg: #ECEFF0;
+               --badge-mid-text: #546260;
+               --badge-bad-bg: #FBECE6;
+               --badge-bad-text: #9E4E33;
+
+               --radius-lg: 20px;
+               --radius-md: 14px;
+               --shadow-soft: 0 4px 16px rgba(36, 51, 49, 0.05);
+               --shadow-sheet: 0 -8px 30px rgba(36, 51, 49, 0.12);
+          }
+
+          * {
+               box-sizing: border-box;
+               margin: 0;
+               padding: 0;
+               -webkit-tap-highlight-color: transparent;
+          }
+
+          html,
+          body {
+               width: 100%;
+               height: 100%;
+               height: 100dvh;
+               overflow: hidden;
+               overscroll-behavior: none;
+          }
+
+          body {
+               font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+               background-color: var(--bg-base);
+               color: var(--text-main);
+               display: flex;
+               justify-content: center;
+               align-items: stretch;
+               line-height: 1.5;
+          }
+
+          /* スマホ・タブレット・PCすべての画面幅に対してフレームなしで自然にフィット */
+          .app-shell {
+               width: 100%;
+               max-width: 600px;
+               height: 100%;
+               height: 100dvh;
+               background-color: var(--bg-base);
+               position: relative;
+               overflow: hidden;
+               display: flex;
+               flex-direction: column;
+          }
+
+          @media (min-width: 601px) {
+               body {
+                    background-color: #E2E8E6;
+               }
+
+               .app-shell {
+                    box-shadow: 0 0 40px rgba(36, 51, 49, 0.08);
+               }
+          }
+
+          /* パターン表示制御（A案ではピクトグラム非表示、B案・C案で表示） */
+          .picto {
+               display: none;
+          }
+
+          body.theme-b .picto,
+          body.theme-c .picto {
+               display: inline-flex;
+               align-items: center;
+               justify-content: center;
+          }
+
+          /* 画面切り替えアニメーション */
+          .screen {
+               position: absolute;
+               inset: 0;
+               display: flex;
+               flex-direction: column;
+               background-color: var(--bg-base);
+               opacity: 0;
+               pointer-events: none;
+               transform: translateX(18px);
+               transition: opacity 0.26s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+               overflow-y: auto;
+               padding-bottom: calc(96px + env(safe-area-inset-bottom));
+               scrollbar-width: none;
+          }
+
+          .screen::-webkit-scrollbar {
+               display: none;
+          }
+
+          .screen.active {
+               opacity: 1;
+               pointer-events: auto;
+               transform: translateX(0);
+          }
+
+          /* 共通ヘッダー */
+          .header {
+               padding: calc(12px + env(safe-area-inset-top)) 16px 10px;
+               display: flex;
+               flex-direction: column;
+               gap: 8px;
+               background-color: rgba(243, 246, 245, 0.94);
+               backdrop-filter: blur(12px);
+               -webkit-backdrop-filter: blur(12px);
+               position: sticky;
+               top: 0;
+               z-index: 15;
+               border-bottom: 1px solid rgba(220, 229, 227, 0.65);
+          }
+
+          body.theme-b .header,
+          body.theme-c .header {
+               padding: calc(10px + env(safe-area-inset-top)) 16px 8px;
+               gap: 7px;
+          }
+
+          .header-top-row {
+               display: flex;
+               align-items: center;
+               gap: 10px;
+          }
+
+          .back-btn {
+               width: 36px;
+               height: 36px;
+               border-radius: 50%;
+               border: none;
+               background: var(--bg-card);
+               color: var(--text-main);
+               font-size: 20px;
+               display: flex;
+               align-items: center;
+               justify-content: center;
+               cursor: pointer;
+               box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+               flex-shrink: 0;
+               transition: transform 0.15s ease, background-color 0.15s ease;
+          }
+
+          body.theme-b .back-btn,
+          body.theme-c .back-btn {
+               width: 34px;
+               height: 34px;
+          }
+
+          .back-btn:active {
+               transform: scale(0.9);
+               background-color: #EEF2F1;
+          }
+
+          /* ================= 画面1：検索画面 ================= */
+          .hero-area {
+               padding: calc(20px + env(safe-area-inset-top)) 22px 14px;
+          }
+
+          .tagline {
+               display: inline-block;
+               font-size: 12px;
+               font-weight: 700;
+               color: var(--primary);
+               background: var(--bg-tint);
+               padding: 4px 11px;
+               border-radius: 999px;
+               margin-bottom: 8px;
+               letter-spacing: 0.04em;
+          }
+
+          .page-title {
+               font-size: 24px;
+               font-weight: 800;
+               letter-spacing: -0.02em;
+          }
+
+          .card-box {
+               background: var(--bg-card);
+               border-radius: var(--radius-lg);
+               margin: 0 18px;
+               padding: 4px 16px;
+               box-shadow: var(--shadow-soft);
+               position: relative;
+          }
+
+          .od-group {
+               position: relative;
+               border-bottom: 1px solid #F0F3F2;
+          }
+
+          .input-row {
+               display: flex;
+               align-items: center;
+               padding: 14px 0;
+               border-bottom: 1px solid #F0F3F2;
+               position: relative;
+          }
+
+          .od-group .input-row:last-child,
+          .card-box>.input-row:last-child {
+               border-bottom: none;
+          }
+
+          .input-row.clickable {
+               cursor: pointer;
+          }
+
+          .input-row.clickable:active {
+               opacity: 0.7;
+          }
+
+          .route-dot {
+               width: 10px;
+               height: 10px;
+               border-radius: 50%;
+               margin-right: 12px;
+               flex-shrink: 0;
+          }
+
+          .dot-origin {
+               background: var(--primary);
+               box-shadow: 0 0 0 3px var(--bg-tint);
+          }
+
+          .dot-dest {
+               background: #C4562B;
+               box-shadow: 0 0 0 3px #FBECE6;
+          }
+
+          .dot-spacer {
+               width: 10px;
+               margin-right: 12px;
+               flex-shrink: 0;
+          }
+
+          body.theme-b .route-dot,
+          body.theme-b .dot-spacer,
+          body.theme-c .route-dot,
+          body.theme-c .dot-spacer {
+               display: none;
+          }
+
+          .input-picto {
+               width: 22px;
+               height: 22px;
+               margin-right: 8px;
+               font-size: 15px;
+               flex-shrink: 0;
+          }
+
+          .input-picto.origin-color {
+               color: var(--primary);
+          }
+
+          .input-picto.dest-color {
+               color: #C4562B;
+          }
+
+          .input-picto.time-color {
+               color: var(--text-sub);
+          }
+
+          .input-label {
+               width: 42px;
+               font-size: 12.5px;
+               color: var(--text-muted);
+               font-weight: 600;
+          }
+
+          .input-field {
+               flex: 1;
+               border: none;
+               font-size: 15.5px;
+               font-weight: 600;
+               color: var(--text-main);
+               background: transparent;
+               outline: none;
+               padding-right: 36px;
+          }
+
+          .input-chevron {
+               color: var(--text-muted);
+               font-size: 16px;
+               font-weight: 600;
+          }
+
+          /* 出発・到着入れ替えボタン */
+          .swap-btn {
+               position: absolute;
+               right: 0;
+               top: 50%;
+               transform: translateY(-50%);
+               width: 32px;
+               height: 32px;
+               border-radius: 50%;
+               background: var(--bg-base);
+               border: 1px solid var(--border-soft);
+               color: var(--text-sub);
+               display: flex;
+               align-items: center;
+               justify-content: center;
+               font-size: 14px;
+               cursor: pointer;
+               z-index: 2;
+               transition: transform 0.2s ease, background-color 0.15s ease;
+          }
+
+          .swap-btn:active {
+               transform: translateY(-50%) rotate(180deg) scale(0.9);
+               background: var(--bg-tint);
+          }
+
+          .section-area {
+               padding: 20px 20px 10px;
+          }
+
+          .section-title {
+               font-size: 16px;
+               font-weight: 700;
+               margin-bottom: 4px;
+          }
+
+          .section-desc {
+               font-size: 12.5px;
+               color: var(--text-sub);
+               margin-bottom: 12px;
+          }
+
+          /* 大きな押しやすいチェックカード */
+          .check-card {
+               background: var(--bg-card);
+               border: 2px solid transparent;
+               border-radius: var(--radius-md);
+               padding: 13px 16px;
+               margin-bottom: 10px;
+               display: flex;
+               align-items: center;
+               gap: 14px;
+               cursor: pointer;
+               box-shadow: var(--shadow-soft);
+               transition: all 0.2s ease;
+               user-select: none;
+          }
+
+          body.theme-b .check-card,
+          body.theme-c .check-card {
+               gap: 13px;
+          }
+
+          .check-card:active {
+               transform: scale(0.98);
+          }
+
+          .check-card.checked {
+               background: var(--bg-tint);
+               border-color: var(--primary);
+          }
+
+          .checkbox-ui {
+               width: 24px;
+               height: 24px;
+               border-radius: 8px;
+               border: 2px solid #B8C4C2;
+               background: #FFFFFF;
+               display: flex;
+               align-items: center;
+               justify-content: center;
+               flex-shrink: 0;
+               transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+               color: #FFFFFF;
+               font-size: 14px;
+               font-weight: bold;
+          }
+
+          .check-card.checked .checkbox-ui {
+               background: var(--primary);
+               border-color: var(--primary);
+               transform: scale(1.05);
+          }
+
+          /* 検索画面ピクトグラムボックス（候補一覧のピクトグラムと完全統一） */
+          .pref-picto-box {
+               width: 58px;
+               height: 40px;
+               border-radius: 11px;
+               background: var(--bg-base);
+               color: var(--text-sub);
+               flex-shrink: 0;
+               transition: all 0.2s ease;
+          }
+
+          .check-card.checked .pref-picto-box {
+               background: #FFFFFF;
+               color: var(--primary);
+               box-shadow: 0 2px 8px rgba(43, 112, 105, 0.14);
+          }
+
+          .check-text-title {
+               font-size: 15px;
+               font-weight: 700;
+               color: var(--text-main);
+          }
+
+          .check-text-sub {
+               font-size: 12px;
+               color: var(--text-sub);
+               margin-top: 2px;
+          }
+
+          /* 親指ゾーン固定のメインCTAボタン */
+          .bottom-cta-wrap {
+               position: absolute;
+               bottom: 0;
+               left: 0;
+               right: 0;
+               padding: 12px 18px calc(18px + env(safe-area-inset-bottom));
+               background: linear-gradient(to top, var(--bg-base) 80%, rgba(243, 246, 245, 0));
+               z-index: 30;
+          }
+
+          .detail-cta-wrap {
+               background: linear-gradient(to top, var(--bg-card) 84%, rgba(255, 255, 255, 0));
+          }
+
+          .primary-btn {
+               width: 100%;
+               height: 52px;
+               border-radius: 16px;
+               border: none;
+               background: var(--primary);
+               color: #FFFFFF;
+               font-size: 16px;
+               font-weight: 700;
+               display: flex;
+               align-items: center;
+               justify-content: center;
+               gap: 8px;
+               cursor: pointer;
+               box-shadow: 0 6px 18px rgba(43, 112, 105, 0.28);
+               transition: transform 0.15s ease, background 0.15s ease;
+          }
+
+          .primary-btn:active {
+               transform: scale(0.97);
+               background: var(--primary-dark);
+          }
+
+          /* ================= 時刻ダイヤルピッカー（モーダルシート） ================= */
+          .modal-backdrop {
+               position: absolute;
+               inset: 0;
+               background: rgba(24, 34, 32, 0.42);
+               backdrop-filter: blur(3px);
+               -webkit-backdrop-filter: blur(3px);
+               opacity: 0;
+               pointer-events: none;
+               transition: opacity 0.25s ease;
+               z-index: 45;
+          }
+
+          .modal-backdrop.open {
+               opacity: 1;
+               pointer-events: auto;
+          }
+
+          .time-picker-sheet {
+               position: absolute;
+               left: 0;
+               right: 0;
+               bottom: 0;
+               background: var(--bg-card);
+               border-top-left-radius: 26px;
+               border-top-right-radius: 26px;
+               padding: 14px 20px calc(24px + env(safe-area-inset-bottom));
+               box-shadow: var(--shadow-sheet);
+               transform: translateY(100%);
+               transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+               z-index: 50;
+          }
+
+          .time-picker-sheet.open {
+               transform: translateY(0);
+          }
+
+          .picker-header {
+               display: flex;
+               justify-content: space-between;
+               align-items: center;
+               padding-bottom: 12px;
+               border-bottom: 1px solid #F0F3F2;
+          }
+
+          .picker-title {
+               font-size: 15px;
+               font-weight: 700;
+               display: inline-flex;
+               align-items: center;
+               gap: 6px;
+          }
+
+          .picker-now-btn {
+               background: var(--bg-tint);
+               color: var(--primary);
+               border: none;
+               padding: 6px 12px;
+               border-radius: 999px;
+               font-size: 12.5px;
+               font-weight: 700;
+               cursor: pointer;
+          }
+
+          .picker-now-btn:active {
+               transform: scale(0.95);
+          }
+
+          /* ドラムロール本体 */
+          .wheel-container {
+               position: relative;
+               height: 190px;
+               display: flex;
+               justify-content: center;
+               align-items: center;
+               margin: 12px 0 18px;
+               overflow: hidden;
+               user-select: none;
+          }
+
+          .wheel-highlight {
+               position: absolute;
+               left: 8px;
+               right: 8px;
+               height: 40px;
+               background: var(--bg-base);
+               border-radius: 12px;
+               pointer-events: none;
+               z-index: 1;
+          }
+
+          .wheel-fade {
+               position: absolute;
+               inset: 0;
+               background: linear-gradient(to bottom,
+                         rgba(255, 255, 255, 0.94) 0%,
+                         rgba(255, 255, 255, 0.15) 35%,
+                         rgba(255, 255, 255, 0) 50%,
+                         rgba(255, 255, 255, 0.15) 65%,
+                         rgba(255, 255, 255, 0.94) 100%);
+               pointer-events: none;
+               z-index: 3;
+          }
+
+          .wheel-col {
+               height: 190px;
+               overflow-y: scroll;
+               scroll-snap-type: y mandatory;
+               scrollbar-width: none;
+               z-index: 2;
+               padding: 75px 0;
+          }
+
+          .wheel-col::-webkit-scrollbar {
+               display: none;
+          }
+
+          .wheel-col.day-col {
+               width: 110px;
+               text-align: center;
+          }
+
+          .wheel-col.num-col {
+               width: 72px;
+               text-align: center;
+          }
+
+          .wheel-item {
+               height: 40px;
+               line-height: 40px;
+               font-size: 18px;
+               font-weight: 600;
+               color: var(--text-muted);
+               scroll-snap-align: center;
+               transition: color 0.12s ease;
+               cursor: pointer;
+          }
+
+          .wheel-item.selected {
+               color: var(--text-main);
+               font-size: 20px;
+               font-weight: 800;
+          }
+
+          .wheel-colon {
+               font-size: 20px;
+               font-weight: 800;
+               color: var(--text-main);
+               z-index: 2;
+               padding: 0 2px;
+          }
+
+          /* ================= 画面2：候補一覧 ================= */
+          .filter-bar {
+               display: flex;
+               align-items: center;
+               gap: 5px;
+               width: 100%;
+          }
+
+          .filter-label {
+               font-size: 11px;
+               color: var(--text-sub);
+               white-space: nowrap;
+               flex-shrink: 0;
+          }
+
+          .filter-pills-group {
+               display: flex;
+               flex: 1;
+               gap: 5px;
+          }
+
+          .filter-pill {
+               flex: 1;
+               padding: 5px 4px;
+               border-radius: 999px;
+               font-size: 11px;
+               font-weight: 700;
+               text-align: center;
+               display: inline-flex;
+               align-items: center;
+               justify-content: center;
+               gap: 3px;
+               background: var(--badge-good-bg);
+               color: var(--badge-good-text);
+               border: 1px solid var(--primary);
+               cursor: pointer;
+               white-space: nowrap;
+               transition: all 0.15s ease;
+          }
+
+          body.theme-b .filter-pill,
+          body.theme-c .filter-pill {
+               padding: 4px 4px;
+          }
+
+          .filter-pill.inactive {
+               background: #E7ECEB;
+               color: var(--text-muted);
+               border-color: transparent;
+          }
+
+          /* --- A案：候補リスト＆カード --- */
+          .route-list {
+               padding: 12px 18px 0;
+               display: flex;
+               flex-direction: column;
+               gap: 12px;
+          }
+
+          .route-card {
+               background: var(--bg-card);
+               border-radius: var(--radius-lg);
+               padding: 16px 18px;
+               border: 2px solid transparent;
+               box-shadow: var(--shadow-soft);
+               cursor: pointer;
+               transition: transform 0.15s ease, border-color 0.2s ease, background-color 0.15s ease;
+          }
+
+          .route-card:active {
+               transform: scale(0.98);
+          }
+
+          .route-card.recommended {
+               border-color: var(--primary);
+          }
+
+          .card-top {
+               display: flex;
+               justify-content: space-between;
+               align-items: center;
+               margin-bottom: 8px;
+          }
+
+          .tag-badge {
+               display: inline-flex;
+               align-items: center;
+               gap: 5px;
+               font-size: 11.5px;
+               font-weight: 700;
+               padding: 3px 10px;
+               border-radius: 6px;
+          }
+
+          .tag-best {
+               background: var(--primary);
+               color: #FFFFFF;
+          }
+
+          .tag-fast {
+               background: #E8ECEB;
+               color: var(--text-main);
+          }
+
+          .time-range {
+               font-size: 13px;
+               color: var(--text-sub);
+               font-weight: 600;
+               display: inline-flex;
+               align-items: center;
+               gap: 4px;
+               white-space: nowrap;
+          }
+
+          .card-main-metrics {
+               display: flex;
+               align-items: baseline;
+               gap: 10px;
+               margin-bottom: 10px;
+               flex-wrap: wrap;
+          }
+
+          .duration-big {
+               font-size: 26px;
+               font-weight: 800;
+               letter-spacing: -0.02em;
+          }
+
+          .fare-text {
+               font-size: 14px;
+               font-weight: 600;
+               color: var(--text-main);
+          }
+
+          .diff-text {
+               font-size: 12px;
+               font-weight: 700;
+               color: #9E542B;
+          }
+
+          .metrics-pills {
+               display: flex;
+               gap: 6px;
+               margin-bottom: 10px;
+               flex-wrap: wrap;
+          }
+
+          .metric-pill {
+               font-size: 11.5px;
+               font-weight: 700;
+               padding: 4px 9px;
+               border-radius: 6px;
+          }
+
+          .level-good {
+               background: var(--badge-good-bg);
+               color: var(--badge-good-text);
+          }
+
+          .level-mid {
+               background: var(--badge-mid-bg);
+               color: var(--badge-mid-text);
+          }
+
+          .level-bad {
+               background: var(--badge-bad-bg);
+               color: var(--badge-bad-text);
+          }
+
+          .reason-line {
+               font-size: 12.5px;
+               color: var(--text-sub);
+          }
+
+          .footnote {
+               text-align: center;
+               font-size: 11px;
+               color: var(--text-muted);
+               padding: 16px 20px;
+          }
+
+          /* --- B案＆C案共通：候補リスト＆コンパクトカード（箱の大きさ統一） --- */
+          body.theme-b .route-list,
+          body.theme-c .route-list {
+               padding: 10px 14px 0;
+               gap: 9px;
+          }
+
+          body.theme-b .route-card,
+          body.theme-c .route-card {
+               border-radius: 16px;
+               padding: 11px 14px;
+               border: 1.5px solid var(--border-card);
+               box-shadow: 0 2px 8px rgba(36, 51, 49, 0.05);
+          }
+
+          body.theme-b .route-card:active,
+          body.theme-c .route-card:active {
+               transform: scale(0.985);
+               background-color: #F7FAF9;
+          }
+
+          body.theme-b .card-top-row,
+          body.theme-c .card-top-row {
+               display: flex;
+               justify-content: space-between;
+               align-items: center;
+               gap: 8px;
+               margin-bottom: 8px;
+          }
+
+          body.theme-b .card-left-head,
+          body.theme-c .card-left-head {
+               display: flex;
+               align-items: center;
+               gap: 8px;
+               flex-wrap: wrap;
+          }
+
+          body.theme-b .duration-big,
+          body.theme-c .duration-big {
+               font-size: 21px;
+               line-height: 1.1;
+               min-width: 54px;
+          }
+
+          body.theme-b .tag-badge,
+          body.theme-c .tag-badge {
+               font-size: 11px;
+               padding: 2px 9px;
+               border-radius: 7px;
+          }
+
+          .smile-icon-lg {
+               font-size: 15px;
+               line-height: 1;
+          }
+
+          body.theme-b .time-range,
+          body.theme-c .time-range {
+               font-size: 12px;
+          }
+
+          /* B案・C案とも同じ3等分横幅のピクトグラム箱 */
+          .visual-metrics-grid {
+               display: grid;
+               grid-template-columns: repeat(3, 1fr);
+               gap: 6px;
+               margin-bottom: 7px;
+          }
+
+          .v-metric-box {
+               border-radius: 9px;
+               padding: 5px 4px;
+               display: flex;
+               flex-direction: column;
+               align-items: center;
+               justify-content: center;
+               gap: 3px;
+          }
+
+          /* C案はB案と同じ横幅を保ちつつ、文字を消した分ピクトグラムを中央に大きく配置 */
+          body.theme-c .v-metric-box {
+               min-height: 46px;
+               padding: 8px 4px;
+          }
+
+          .v-metric-header {
+               font-size: 10px;
+               font-weight: 700;
+               opacity: 0.92;
+               line-height: 1.1;
+          }
+
+          .v-metric-graphic {
+               width: 100%;
+               height: 18px;
+               display: flex;
+               align-items: center;
+               justify-content: center;
+          }
+
+          .v-metric-graphic svg {
+               display: block;
+               margin: 0 auto;
+          }
+
+          body.theme-c .v-metric-graphic {
+               height: 26px;
+          }
+
+          .v-metric-label {
+               font-size: 10.5px;
+               font-weight: 800;
+               line-height: 1;
+          }
+
+          .card-footer-meta {
+               padding-top: 6px;
+               border-top: 1px solid #EEF2F1;
+               display: flex;
+               justify-content: space-between;
+               align-items: center;
+               gap: 6px;
+               flex-wrap: wrap;
+          }
+
+          body.theme-b .reason-line,
+          body.theme-c .reason-line {
+               font-size: 11.5px;
+               display: flex;
+               align-items: center;
+               gap: 4px;
+          }
+
+          .fare-diff-group {
+               display: inline-flex;
+               align-items: baseline;
+               gap: 6px;
+               margin-left: auto;
+          }
+
+          body.theme-b .fare-text,
+          body.theme-c .fare-text {
+               font-size: 12px;
+               font-weight: 700;
+          }
+
+          body.theme-b .diff-text,
+          body.theme-c .diff-text {
+               font-size: 11px;
+          }
+
+          body.theme-b .footnote,
+          body.theme-c .footnote {
+               padding: 12px 18px;
+          }
+
+          /* ================= 画面3：ルート詳細（散策＆ズーム可能な地図＋ボトムシート） ================= */
+          #screen-detail {
+               overflow: hidden;
+               padding-bottom: 0;
+          }
+
+          .map-mock {
+               position: absolute;
+               inset: 0;
+               background-color: #DCE6E2;
+               z-index: 1;
+               overflow: hidden;
+               cursor: grab;
+               touch-action: none;
+               user-select: none;
+          }
+
+          .map-mock:active {
+               cursor: grabbing;
+          }
+
+          .map-canvas {
+               width: 1200px;
+               height: 1200px;
+               transform-origin: 0 0;
+               will-change: transform;
+          }
+
+          .map-controls {
+               position: absolute;
+               top: calc(16px + env(safe-area-inset-top));
+               left: 16px;
+               right: 16px;
+               display: flex;
+               justify-content: space-between;
+               align-items: center;
+               z-index: 10;
+               pointer-events: none;
+          }
+
+          .map-controls>* {
+               pointer-events: auto;
+          }
+
+          .map-control-group {
+               display: flex;
+               gap: 6px;
+          }
+
+          .map-toggle-chip {
+               display: inline-flex;
+               align-items: center;
+               gap: 5px;
+               background: rgba(255, 255, 255, 0.94);
+               backdrop-filter: blur(8px);
+               -webkit-backdrop-filter: blur(8px);
+               border: 1px solid var(--border-soft);
+               padding: 7px 12px;
+               border-radius: 999px;
+               font-size: 12px;
+               font-weight: 700;
+               color: var(--text-main);
+               box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+               cursor: pointer;
+               transition: transform 0.15s ease;
+          }
+
+          .map-toggle-chip:active {
+               transform: scale(0.95);
+          }
+
+          .map-zoom-stack {
+               position: absolute;
+               right: 16px;
+               top: calc(64px + env(safe-area-inset-top));
+               display: flex;
+               flex-direction: column;
+               background: rgba(255, 255, 255, 0.94);
+               backdrop-filter: blur(8px);
+               -webkit-backdrop-filter: blur(8px);
+               border: 1px solid var(--border-soft);
+               border-radius: 12px;
+               overflow: hidden;
+               box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+               z-index: 10;
+          }
+
+          .map-zoom-btn {
+               width: 36px;
+               height: 36px;
+               border: none;
+               background: transparent;
+               font-size: 18px;
+               font-weight: 700;
+               color: var(--text-main);
+               cursor: pointer;
+               display: flex;
+               align-items: center;
+               justify-content: center;
+          }
+
+          .map-zoom-btn:first-child {
+               border-bottom: 1px solid var(--border-soft);
+          }
+
+          .map-zoom-btn:active {
+               background: var(--bg-tint);
+          }
+
+          /* ドラッグ可能なボトムシート */
+          .detail-sheet {
+               position: absolute;
+               left: 0;
+               right: 0;
+               bottom: 0;
+               height: 68%;
+               background: var(--bg-card);
+               border-top-left-radius: 26px;
+               border-top-right-radius: 26px;
+               box-shadow: var(--shadow-sheet);
+               z-index: 20;
+               display: flex;
+               flex-direction: column;
+               transform: translateY(0);
+               transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+               will-change: transform;
+          }
+
+          .detail-sheet.minimized {
+               transform: translateY(calc(100% - 172px));
+          }
+
+          .detail-sheet.dragging {
+               transition: none;
+          }
+
+          .sheet-handle-area {
+               padding: 10px 0 6px;
+               display: flex;
+               flex-direction: column;
+               align-items: center;
+               cursor: grab;
+               touch-action: none;
+               flex-shrink: 0;
+          }
+
+          .sheet-handle-area:active {
+               cursor: grabbing;
+          }
+
+          .sheet-handle {
+               width: 40px;
+               height: 5px;
+               border-radius: 999px;
+               background: #CBD5D3;
+          }
+
+          .detail-body {
+               padding: 4px 20px calc(105px + env(safe-area-inset-bottom));
+               overflow-y: auto;
+               flex: 1;
+               overscroll-behavior: contain;
+               scrollbar-width: none;
+          }
+
+          .detail-body::-webkit-scrollbar {
+               display: none;
+          }
+
+          .detail-metrics-header {
+               display: flex;
+               align-items: baseline;
+               gap: 10px;
+               margin-bottom: 4px;
+               flex-wrap: wrap;
+          }
+
+          .timeline {
+               margin-top: 14px;
+               display: flex;
+               flex-direction: column;
+          }
+
+          .step-row {
+               display: flex;
+               align-items: flex-start;
+               gap: 12px;
+               padding: 12px 0;
+               border-bottom: 1px solid #F1F4F3;
+          }
+
+          .step-row:last-child {
+               border-bottom: none;
+          }
+
+          .step-badge {
+               min-width: 48px;
+               display: inline-flex;
+               align-items: center;
+               justify-content: center;
+               gap: 4px;
+               font-size: 11.5px;
+               font-weight: 700;
+               padding: 4px 8px;
+               border-radius: 6px;
+               margin-top: 2px;
+          }
+
+          body.theme-b .step-badge {
+               min-width: 60px;
+               padding: 5px 8px;
+               border-radius: 8px;
+          }
+
+          .step-walk {
+               background: #ECEFF0;
+               color: #546260;
+          }
+
+          .step-wait {
+               background: #E2F2EE;
+               color: #22635B;
+          }
+
+          .step-ride,
+          .step-train {
+               background: var(--primary);
+               color: #FFFFFF;
+          }
+
+          /* --- C案専用：ピクトグラム＋路線コネクター線タイムライン --- */
+          .c-timeline {
+               margin-top: 14px;
+               display: flex;
+               flex-direction: column;
+          }
+
+          .c-step-row {
+               display: flex;
+               align-items: stretch;
+               gap: 14px;
+          }
+
+          .c-track-col {
+               width: 38px;
+               display: flex;
+               flex-direction: column;
+               align-items: center;
+               flex-shrink: 0;
+          }
+
+          .c-node-circle {
+               width: 36px;
+               height: 36px;
+               border-radius: 50%;
+               display: flex;
+               align-items: center;
+               justify-content: center;
+               font-size: 16px;
+               flex-shrink: 0;
+               z-index: 2;
+          }
+
+          .c-node-circle.type-walk {
+               background: #ECEFF0;
+               color: #546260;
+          }
+
+          .c-node-circle.type-wait {
+               background: #E2F2EE;
+               color: #22635B;
+               border: 1.5px solid #96C4BC;
+          }
+
+          .c-node-circle.type-train,
+          .c-node-circle.type-ride {
+               background: var(--primary);
+               color: #FFFFFF;
+               box-shadow: 0 3px 8px rgba(43, 112, 105, 0.24);
+          }
+
+          /* 上下をつなぐ路線ライン */
+          .c-connector-line {
+               flex: 1;
+               width: 0;
+               min-height: 24px;
+               margin: 3px 0;
+          }
+
+          /* 電車・バス：テーマカラーの太い実線 */
+          .c-connector-line.line-train,
+          .c-connector-line.line-ride {
+               border-left: 4px solid var(--primary);
+          }
+
+          /* 徒歩：破線 */
+          .c-connector-line.line-walk {
+               border-left: 3px dashed #7D8C8A;
+          }
+
+          /* 待ち・乗換：点線 */
+          .c-connector-line.line-wait {
+               border-left: 3px dotted #4D968D;
+          }
+
+          .c-step-content {
+               flex: 1;
+               padding-top: 3px;
+               padding-bottom: 18px;
+          }
+
+          .c-step-row:last-child .c-step-content {
+               padding-bottom: 4px;
+          }
+
+          .step-title {
+               font-size: 15px;
+               font-weight: 700;
+          }
+
+          .step-sub {
+               font-size: 12.5px;
+               color: var(--text-sub);
+               margin-top: 2px;
+          }
+
+          .summary-box {
+               margin-top: 16px;
+               background: #F4F7F6;
+               border-radius: 12px;
+               padding: 12px 14px;
+               font-size: 12.5px;
+               color: var(--text-sub);
+               line-height: 1.6;
+               display: flex;
+               align-items: flex-start;
+               gap: 8px;
+          }
+
+          /* 出発完了トースト */
+          .toast {
+               position: absolute;
+               top: calc(20px + env(safe-area-inset-top));
+               left: 50%;
+               transform: translateX(-50%) translateY(-100px);
+               background: var(--text-main);
+               color: #FFFFFF;
+               padding: 10px 18px;
+               border-radius: 999px;
+               font-size: 13px;
+               font-weight: 600;
+               display: inline-flex;
+               align-items: center;
+               gap: 6px;
+               box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+               transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+               z-index: 100;
+               white-space: nowrap;
+          }
+
+          .toast.show {
+               transform: translateX(-50%) translateY(0);
+          }
+
+          /* ================= デザイン切替＆開発者モードツールバー ================= */
+          .dev-toolbar {
+               position: fixed;
+               right: 12px;
+               top: calc(12px + env(safe-area-inset-top));
+               z-index: 200;
+               display: flex;
+               align-items: center;
+               gap: 6px;
+          }
+
+          @media (min-width: 601px) {
+               .dev-toolbar {
+                    top: auto;
+                    bottom: 24px;
+                    right: 24px;
+                    flex-direction: column;
+                    align-items: flex-end;
+                    gap: 8px;
+               }
+          }
+
+          .pattern-switcher {
+               display: inline-flex;
+               background: rgba(30, 38, 37, 0.78);
+               backdrop-filter: blur(8px);
+               -webkit-backdrop-filter: blur(8px);
+               border: 1px solid rgba(255, 255, 255, 0.18);
+               border-radius: 999px;
+               padding: 3px;
+               box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+          }
+
+          .pattern-btn {
+               border: none;
+               background: transparent;
+               color: #B8C4C2;
+               font-size: 11px;
+               font-weight: 700;
+               padding: 4px 9px;
+               border-radius: 999px;
+               cursor: pointer;
+               transition: all 0.15s ease;
+          }
+
+          .pattern-btn.active {
+               background: var(--primary);
+               color: #FFFFFF;
+          }
+
+          @media (min-width: 601px) {
+               .pattern-switcher {
+                    background: #1E2625;
+                    padding: 4px;
+               }
+
+               .pattern-btn {
+                    font-size: 12.5px;
+                    padding: 6px 13px;
+               }
+          }
+
+          .dev-mode-btn {
+               background: rgba(30, 38, 37, 0.78);
+               backdrop-filter: blur(8px);
+               -webkit-backdrop-filter: blur(8px);
+               color: #FFFFFF;
+               border: 1px solid rgba(255, 255, 255, 0.18);
+               border-radius: 999px;
+               padding: 6px 10px;
+               font-size: 11px;
+               font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+               font-weight: 700;
+               cursor: pointer;
+               box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+               transition: transform 0.15s ease;
+          }
+
+          .dev-mode-btn:active {
+               transform: scale(0.94);
+          }
+
+          @media (min-width: 601px) {
+               .dev-mode-btn {
+                    padding: 9px 15px;
+                    font-size: 13px;
+                    background: #1E2625;
+               }
+          }
+
+          .dev-overlay {
+               position: fixed;
+               inset: 0;
+               background: rgba(15, 20, 19, 0.85);
+               backdrop-filter: blur(6px);
+               -webkit-backdrop-filter: blur(6px);
+               z-index: 300;
+               display: none;
+               flex-direction: column;
+               padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+          }
+
+          .dev-overlay.open {
+               display: flex;
+          }
+
+          .dev-modal {
+               width: 100%;
+               max-width: 860px;
+               height: 100%;
+               margin: 0 auto;
+               background: #181E1D;
+               border: 1px solid #2E3836;
+               border-radius: 18px;
+               display: flex;
+               flex-direction: column;
+               overflow: hidden;
+               box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+          }
+
+          .dev-modal-header {
+               padding: 12px 16px;
+               background: #202827;
+               border-bottom: 1px solid #2E3836;
+               display: flex;
+               justify-content: space-between;
+               align-items: center;
+               gap: 10px;
+          }
+
+          .dev-modal-title {
+               color: #E6F1EF;
+               font-size: 13.5px;
+               font-weight: 700;
+          }
+
+          .dev-modal-actions {
+               display: flex;
+               gap: 8px;
+          }
+
+          .dev-action-btn {
+               border: none;
+               border-radius: 8px;
+               padding: 6px 12px;
+               font-size: 12px;
+               font-weight: 700;
+               cursor: pointer;
+          }
+
+          .dev-copy-btn {
+               background: var(--primary);
+               color: #FFFFFF;
+          }
+
+          .dev-close-btn {
+               background: #323D3B;
+               color: #DCE5E3;
+          }
+
+          .dev-code-area {
+               flex: 1;
+               width: 100%;
+               background: #121716;
+               color: #D6E6E3;
+               border: none;
+               padding: 14px;
+               font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+               font-size: 12px;
+               line-height: 1.55;
+               resize: none;
+               outline: none;
+               overflow: auto;
+               white-space: pre;
+          }
+     </style>
+</head>
+
+<body>
+
+     <!-- パターンA / B / C 切替 ＆ 開発者モードツールバー -->
+     <div class="dev-toolbar">
+          <div class="pattern-switcher" role="group" aria-label="UIパターン切替">
+               <button type="button" id="btn-pattern-a" class="pattern-btn active"
+                    onclick="setUiPattern('a')">A案</button>
+               <button type="button" id="btn-pattern-b" class="pattern-btn" onclick="setUiPattern('b')">B案</button>
+               <button type="button" id="btn-pattern-c" class="pattern-btn" onclick="setUiPattern('c')">C案</button>
+          </div>
+          <button type="button" id="dev-mode-trigger" class="dev-mode-btn" onclick="openDevModal()">&lt;/&gt;
+               コード</button>
+     </div>
+
+     <!-- 開発者モード：ソースコード閲覧モーダル -->
+     <div id="dev-overlay" class="dev-overlay" role="dialog" aria-modal="true" aria-label="ソースコード表示">
+          <div class="dev-modal">
+               <div class="dev-modal-header">
+                    <span class="dev-modal-title">開発者モード（HTML / CSS / JS 全文）</span>
+                    <div class="dev-modal-actions">
+                         <button type="button" id="dev-copy-btn" class="dev-action-btn dev-copy-btn"
+                              onclick="copySourceCode()">コードをコピー</button>
+                         <button type="button" class="dev-action-btn dev-close-btn"
+                              onclick="closeDevModal()">閉じる</button>
+                    </div>
+               </div>
+               <textarea id="dev-code-textarea" class="dev-code-area" readonly spellcheck="false"></textarea>
+          </div>
+     </div>
+
+     <div class="app-shell">
+          <div id="toast" class="toast">
+               <i class="bi bi-check-circle-fill picto"></i>
+               <span>案内を開始しました</span>
+          </div>
+
+          <!-- ================= 画面1：検索画面 ================= -->
+          <section id="screen-search" class="screen active">
+               <div class="hero-area">
+                    <div class="tagline">着いたとき、まだ元気</div>
+                    <h1 class="page-title">どこへ行きますか？</h1>
+               </div>
+
+               <div class="card-box">
+                    <div class="od-group">
+                         <button type="button" class="swap-btn" onclick="swapLocations()" aria-label="出発と到着を入れ替え">
+                              <span id="swap-symbol">⇅</span>
+                         </button>
+                         <div class="input-row">
+                              <span class="route-dot dot-origin"></span>
+                              <i class="bi bi-record-circle-fill picto input-picto origin-color"></i>
+                              <span class="input-label">出発</span>
+                              <input id="input-origin" class="input-field" type="text" value="現在地（白楽駅周辺）" />
+                         </div>
+                         <div class="input-row">
+                              <span class="route-dot dot-dest"></span>
+                              <i class="bi bi-geo-alt-fill picto input-picto dest-color"></i>
+                              <span class="input-label">到着</span>
+                              <input id="input-dest" class="input-field" type="text" value="〇〇病院" />
+                         </div>
+                    </div>
+                    <div class="input-row clickable" onclick="openTimePicker()">
+                         <span class="dot-spacer"></span>
+                         <i class="bi bi-clock picto input-picto time-color"></i>
+                         <span class="input-label">時刻</span>
+                         <input id="input-time" class="input-field" type="text" value="今すぐ出発" readonly
+                              style="cursor:pointer;" />
+                         <span class="input-chevron">›</span>
+                    </div>
+               </div>
+
+               <div class="section-area">
+                    <div class="section-title">今日、気になること</div>
+                    <div class="section-desc">選んだものが少ない順に並べます。選ばなくても探せます。</div>
+
+                    <div id="card-sickness" class="check-card checked" onclick="togglePref('sickness')">
+                         <div class="checkbox-ui">✓</div>
+                         <div id="search-picto-sickness" class="picto pref-picto-box"></div>
+                         <div>
+                              <div class="check-text-title">酔いたくない</div>
+                              <div id="sub-sickness" class="check-text-sub">カーブや揺れの少ないバスを選ぶ</div>
+                         </div>
+                    </div>
+
+                    <div id="card-crowding" class="check-card" onclick="togglePref('crowding')">
+                         <div class="checkbox-ui">✓</div>
+                         <div id="search-picto-crowding" class="picto pref-picto-box"></div>
+                         <div>
+                              <div class="check-text-title">混雑を避けたい</div>
+                              <div id="sub-crowding" class="check-text-sub">混雑の少ない時間帯や移動手段を選ぶ</div>
+                         </div>
+                    </div>
+
+                    <div id="card-slope" class="check-card checked" onclick="togglePref('slope')">
+                         <div class="checkbox-ui">✓</div>
+                         <div id="search-picto-slope" class="picto pref-picto-box"></div>
+                         <div>
+                              <div class="check-text-title">坂を避けたい</div>
+                              <div id="sub-slope" class="check-text-sub">上り坂の少ない道を歩く</div>
+                         </div>
+                    </div>
+               </div>
+
+               <div class="bottom-cta-wrap">
+                    <button class="primary-btn" onclick="goToResults()">
+                         <i class="bi bi-search picto"></i>
+                         <span>ルートを探す</span>
+                    </button>
+               </div>
+          </section>
+
+          <!-- ================= 画面2：候補一覧画面 ================= -->
+          <section id="screen-results" class="screen">
+               <div class="header">
+                    <div class="header-top-row">
+                         <button class="back-btn" onclick="showScreen('screen-search')" aria-label="戻る">‹</button>
+                         <div style="min-width: 0;">
+                              <div id="results-title"
+                                   style="font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                   現在地 → 〇〇病院</div>
+                              <div id="results-subtitle" style="font-size: 11.5px; color: var(--text-sub);">今すぐ出発・候補3件
+                              </div>
+                         </div>
+                    </div>
+
+                    <div class="filter-bar">
+                         <span class="filter-label">並び順：</span>
+                         <div class="filter-pills-group">
+                              <button id="pill-sickness" class="filter-pill"
+                                   onclick="togglePrefAndRefresh('sickness')">酔いたくない</button>
+                              <button id="pill-crowding" class="filter-pill inactive"
+                                   onclick="togglePrefAndRefresh('crowding')">混雑を避けたい</button>
+                              <button id="pill-slope" class="filter-pill"
+                                   onclick="togglePrefAndRefresh('slope')">坂を避けたい</button>
+                         </div>
+                    </div>
+               </div>
+
+               <div id="route-list" class="route-list"></div>
+
+               <div id="results-footnote" class="footnote">数値は例です。時刻はバスの現在位置または時刻表から計算します。</div>
+          </section>
+
+          <!-- ================= 画面3：ルート詳細画面 ================= -->
+          <section id="screen-detail" class="screen">
+               <div id="map-viewport" class="map-mock">
+                    <div class="map-controls">
+                         <button class="back-btn" onclick="showScreen('screen-results')" aria-label="一覧へ戻る">‹</button>
+                         <div class="map-control-group">
+                              <button class="map-toggle-chip" onclick="resetMapPosition()">
+                                   <i class="bi bi-crosshair picto"></i>
+                                   <span>中心に戻す</span>
+                              </button>
+                              <button id="btn-sheet-toggle" class="map-toggle-chip"
+                                   onclick="toggleDetailSheet()">地図を広く見る</button>
+                         </div>
+                    </div>
+
+                    <div class="map-zoom-stack">
+                         <button type="button" class="map-zoom-btn" onclick="zoomMap(0.25)" aria-label="拡大">＋</button>
+                         <button type="button" class="map-zoom-btn" onclick="zoomMap(-0.25)" aria-label="縮小">−</button>
+                    </div>
+
+                    <!-- スクロール・ドラッグ・ズームで周辺散策可能な地図キャンバス -->
+                    <div id="map-canvas" class="map-canvas">
+                         <svg width="1200" height="1200" viewBox="0 0 1200 1200">
+                              <!-- 海・緑地・公園・川 -->
+                              <rect x="740" y="180" width="460" height="520" fill="#C4DCE0" />
+                              <rect x="180" y="240" width="170" height="160" rx="24" fill="#CFE0DA" />
+                              <rect x="650" y="560" width="210" height="180" rx="28" fill="#CFE0DA" />
+                              <rect x="380" y="680" width="150" height="130" rx="20" fill="#CFE0DA" />
+                              <path d="M0 820 Q 450 760 1200 890 L 1200 940 Q 450 810 0 870 Z" fill="#C4DCE0" />
+
+                              <!-- 広域の道路網 -->
+                              <path d="M0 240 H1200 M0 420 H1200 M0 560 H1200 M0 700 H1200 M260 0 V1200 M480 0 V1200 M680 0 V1200 M920 0 V1200"
+                                   stroke="#CBD7D3" stroke-width="16" fill="none" />
+                              <path d="M0 240 H1200 M0 420 H1200 M0 560 H1200 M0 700 H1200 M260 0 V1200 M480 0 V1200 M680 0 V1200 M920 0 V1200"
+                                   stroke="#E8EFED" stroke-width="9" fill="none" />
+
+                              <!-- 周辺施設ラベル -->
+                              <text x="265" y="325" font-size="13" fill="#5E6E6C" text-anchor="middle"
+                                   font-weight="600">白楽公園</text>
+                              <text x="755" y="655" font-size="13" fill="#5E6E6C" text-anchor="middle"
+                                   font-weight="600">中央緑地</text>
+                              <text x="410" y="590" font-size="12" fill="#5E6E6C" font-weight="600">白楽駅</text>
+                              <text id="map-dest-label" x="755" y="365" font-size="13" fill="#9E4E33"
+                                   font-weight="700">〇〇病院</text>
+
+                              <!-- ルート描画 -->
+                              <line x1="435" y1="585" x2="480" y2="560" stroke="#2B7069" stroke-width="5"
+                                   stroke-dasharray="6,6" stroke-linecap="round" />
+
+                              <path d="M480 560 V460 Q480 420 520 420 H680" stroke="#FFFFFF" stroke-width="10"
+                                   fill="none" stroke-linecap="round" />
+                              <path d="M480 560 V460 Q480 420 520 420 H680" stroke="#2B7069" stroke-width="6"
+                                   fill="none" stroke-linecap="round" />
+
+                              <line x1="680" y1="420" x2="735" y2="380" stroke="#2B7069" stroke-width="5"
+                                   stroke-dasharray="6,6" stroke-linecap="round" />
+
+                              <!-- 出発ピン -->
+                              <circle cx="435" cy="585" r="14" fill="rgba(43, 112, 105, 0.2)" />
+                              <circle cx="435" cy="585" r="7.5" fill="#2B7069" stroke="#FFFFFF" stroke-width="2.5" />
+
+                              <!-- 停留所・乗換駅マーカー -->
+                              <circle cx="480" cy="560" r="6" fill="#FFFFFF" stroke="#2B7069" stroke-width="3.5" />
+                              <circle cx="680" cy="420" r="6" fill="#FFFFFF" stroke="#2B7069" stroke-width="3.5" />
+
+                              <!-- 目的地ピン -->
+                              <circle cx="735" cy="380" r="15" fill="rgba(196, 86, 43, 0.22)" />
+                              <circle cx="735" cy="380" r="8" fill="#C4562B" stroke="#FFFFFF" stroke-width="2.5" />
+                         </svg>
+                    </div>
+               </div>
+
+               <!-- スクロール・スワイプで下に隠せるボトムシート -->
+               <div id="detail-sheet" class="detail-sheet">
+                    <div id="sheet-handle-area" class="sheet-handle-area" title="上下にスワイプまたはタップして開閉">
+                         <div class="sheet-handle"></div>
+                    </div>
+                    <div id="detail-content" class="detail-body"></div>
+               </div>
+
+               <div class="bottom-cta-wrap detail-cta-wrap">
+                    <button class="primary-btn" onclick="startNavigation()">
+                         <i class="bi bi-compass-fill picto"></i>
+                         <span>このルートで出発</span>
+                    </button>
+               </div>
+          </section>
+
+          <!-- ================= 時刻ダイヤルピッカー ================= -->
+          <div id="time-picker-backdrop" class="modal-backdrop" onclick="closeTimePicker()"></div>
+          <div id="time-picker-sheet" class="time-picker-sheet" role="dialog" aria-modal="true" aria-label="出発時刻の設定">
+               <div class="picker-header">
+                    <span class="picker-title">
+                         <i class="bi bi-clock-history picto"></i>
+                         <span>出発時刻を設定</span>
+                    </span>
+                    <button type="button" class="picker-now-btn" onclick="selectNowDeparture()">今すぐ出発に戻す</button>
+               </div>
+
+               <div class="wheel-container">
+                    <div class="wheel-highlight"></div>
+                    <div class="wheel-fade"></div>
+
+                    <div id="wheel-day" class="wheel-col day-col"></div>
+                    <div id="wheel-hour" class="wheel-col num-col"></div>
+                    <span class="wheel-colon">:</span>
+                    <div id="wheel-minute" class="wheel-col num-col"></div>
+               </div>
+
+               <button type="button" class="primary-btn" onclick="confirmTimePicker()">この時刻で決定</button>
+          </div>
+     </div>
+
+     <script>
+          let currentPattern = 'a';
+          let currentDetailRoute = null;
+
+          // ユーザーの設定状態
+          const prefs = {
+               sickness: true,
+               crowding: false,
+               slope: true
+          };
+
+          // 時刻ダイヤル選択状態
+          const timeState = {
+               isNow: true,
+               dayIndex: 0,
+               hour: 14,
+               minute: 5
+          };
+
+          // A案用ルートデータ（〇〇病院：全指標で「少なめ」「ふつう」「多め」を網羅）
+          const routesDataA = [
+               {
+                    id: "r1",
+                    duration: 26,
+                    fare: 220,
+                    timeRange: "14:05 → 14:31",
+                    sickness: { label: "少なめ", level: "good", score: 1 },
+                    crowding: { label: "少なめ", level: "good", score: 1 },
+                    slope: { label: "ふつう", level: "mid", score: 2 },
+                    reason: "急カーブ1か所・外で待つのは約2分",
+                    summary: "最短ルートは急カーブ6か所・上り坂 計18m。このルートは6分長い代わりに、揺れと坂が少なめです。",
+                    steps: [
+                         { type: "walk", badge: "歩く", title: "〇〇バス停まで 4分", sub: "上り坂 計3m・ほぼ平ら" },
+                         { type: "wait", badge: "待つ", title: "2番のりば 約2分", sub: "バスの現在位置から計算" },
+                         { type: "ride", badge: "乗る", title: "〇〇行き 15分（7停留所）", sub: "急カーブ1か所・大きな坂なし" },
+                         { type: "walk", badge: "歩く", title: "〇〇病院まで 5分", sub: "平らな道" }
+                    ]
+               },
+               {
+                    id: "r2",
+                    duration: 20,
+                    fare: 220,
+                    timeRange: "14:05 → 14:25",
+                    sickness: { label: "多め", level: "bad", score: 3 },
+                    crowding: { label: "ふつう", level: "mid", score: 2 },
+                    slope: { label: "多め", level: "bad", score: 3 },
+                    reason: "急カーブ6か所・上り坂 計18m",
+                    summary: "最も早く到着するルートですが、カーブの多い区間と最後に上り坂が含まれます。",
+                    steps: [
+                         { type: "walk", badge: "歩く", title: "駅南口バス停まで 3分", sub: "平坦な歩道" },
+                         { type: "ride", badge: "乗る", title: "急行バス 11分（4停留所）", sub: "急カーブ6か所・加減速あり" },
+                         { type: "walk", badge: "歩く", title: "〇〇病院まで 6分", sub: "上り坂 計18m（やや急）" }
+                    ]
+               },
+               {
+                    id: "r3",
+                    duration: 22,
+                    fare: 260,
+                    timeRange: "14:10 → 14:32",
+                    sickness: { label: "ふつう", level: "mid", score: 2 },
+                    crowding: { label: "多め", level: "bad", score: 3 },
+                    slope: { label: "少なめ", level: "good", score: 1 },
+                    reason: "乗り換え1回・外で待つのは約9分",
+                    summary: "上り坂をほぼ避けられる平坦ルートですが、途中区間が混雑しやすくなっています。",
+                    steps: [
+                         { type: "walk", badge: "歩く", title: "駅前通り停留所まで 3分", sub: "上り坂 計0m" },
+                         { type: "ride", badge: "乗る", title: "市内循環線 10分（5停留所）", sub: "急カーブ2か所・混雑やや多め" },
+                         { type: "wait", badge: "待つ", title: "乗換待ち 約6分", sub: "屋根付きバス停" },
+                         { type: "walk", badge: "歩く", title: "〇〇病院まで 3分", sub: "スロープ経由・坂なし" }
+                    ]
+               }
+          ];
+
+          // B案・C案用ルートデータ（八景島駅：全指標で「少なめ」「ふつう」「多め」を網羅）
+          const routesDataB = [
+               {
+                    id: "r1",
+                    duration: 54,
+                    fare: 680,
+                    timeRange: "14:05 → 14:59",
+                    sickness: { label: "少なめ", level: "good", score: 1 },
+                    crowding: { label: "少なめ", level: "good", score: 1 },
+                    slope: { label: "ふつう", level: "mid", score: 2 },
+                    reason: "直線区間が多く揺れにくい・緩やかな坂あり",
+                    summary: "時間は6分長めですが、揺れの少ない電車中心で、混雑と急な階段を抑えられるルートです。",
+                    steps: [
+                         { type: "walk", badge: "歩く", title: "白楽駅まで 4分", sub: "緩やかな坂あり・上り坂 計6m" },
+                         { type: "train", badge: "電車", title: "東急東横線・京急線 29分", sub: "横浜・金沢八景経由（揺れ少なめ）" },
+                         { type: "wait", badge: "乗換", title: "金沢八景駅 乗換 5分", sub: "エレベーター利用・段差なし" },
+                         { type: "train", badge: "電車", title: "シーサイドライン 14分", sub: "進行方向前方の座席が比較的空いています" },
+                         { type: "walk", badge: "歩く", title: "八景島駅 改札まで 2分", sub: "平坦なコンコース" }
+                    ]
+               },
+               {
+                    id: "r2",
+                    duration: 48,
+                    fare: 720,
+                    timeRange: "14:05 → 14:53",
+                    sickness: { label: "ふつう", level: "mid", score: 2 },
+                    crowding: { label: "多め", level: "bad", score: 3 },
+                    slope: { label: "多め", level: "bad", score: 3 },
+                    reason: "最速だが混雑車両・乗換で長い階段あり",
+                    summary: "最も早く到着しますが、車内が混雑しやすく、乗換駅で高低差のある階段移動が含まれます。",
+                    steps: [
+                         { type: "walk", badge: "歩く", title: "東神奈川駅方面へ 6分", sub: "途中に急な上り坂 計16mあり" },
+                         { type: "train", badge: "電車", title: "JR京浜東北・根岸線 22分", sub: "新杉田駅まで（混雑多め）" },
+                         { type: "train", badge: "電車", title: "シーサイドライン 18分", sub: "カーブ区間あり・行楽客で混雑" },
+                         { type: "walk", badge: "歩く", title: "八景島駅 改札まで 2分", sub: "平坦な通路" }
+                    ]
+               },
+               {
+                    id: "r3",
+                    duration: 58,
+                    fare: 640,
+                    timeRange: "14:08 → 15:06",
+                    sickness: { label: "多め", level: "bad", score: 3 },
+                    crowding: { label: "ふつう", level: "mid", score: 2 },
+                    slope: { label: "少なめ", level: "good", score: 1 },
+                    reason: "路線バス併用・急カーブ区間あり",
+                    summary: "運賃が最も安く坂道もほとんどありませんが、途中のバス区間でカーブと揺れが多くなります。",
+                    steps: [
+                         { type: "walk", badge: "歩く", title: "駅前バス停まで 2分", sub: "上り坂 計0m・段差なし" },
+                         { type: "ride", badge: "バス", title: "横浜市営バス 24分", sub: "急カーブ5か所・揺れ多め" },
+                         { type: "wait", badge: "待つ", title: "新杉田駅前 乗換待ち 6分", sub: "屋根付きベンチあり" },
+                         { type: "train", badge: "電車", title: "シーサイドライン 18分", sub: "海沿いルート" },
+                         { type: "walk", badge: "歩く", title: "八景島駅 改札まで 2分", sub: "平坦" }
+                    ]
+               }
+          ];
+
+          // 現在のパターンに応じたルートデータ（既存の routesData 変数名も維持）
+          let routesData = [...routesDataA];
+
+          /* ==========================================================
+             強度を表現するSVGピクトグラム生成（検索画面・候補一覧で共通使用）
+             ========================================================== */
+          // 混雑度（5人シルエット：左右対称・完全中央揃え）
+          function renderCrowdingPictoSvg(level, isLarge = false) {
+               const filledCount = level === 'good' ? 1 : (level === 'mid' ? 3 : 5);
+               const w = isLarge ? 66 : 56;
+               const h = isLarge ? 19 : 16;
+               let personsHtml = '';
+               for (let i = 0; i < 5; i++) {
+                    const x = i * 11.6;
+                    const opacity = i < filledCount ? '1' : '0.24';
+                    personsHtml += `
+                         <g transform="translate(${x}, 0)" opacity="${opacity}">
+                              <circle cx="5" cy="3.8" r="2.5" fill="currentColor" />
+                              <path d="M1 14.5c0-2.5 1.8-4.2 4-4.2s4 1.7 4 4.2" fill="currentColor" />
+                         </g>
+                    `;
+               }
+               return `<svg width="${w}" height="${h}" viewBox="0 0 56.4 16" aria-hidden="true">${personsHtml}</svg>`;
+          }
+
+          // B案用：坂の急さ（斜面のみ）
+          function renderSlopePictoSvg(level) {
+               if (level === 'good') {
+                    return `
+                         <svg width="42" height="18" viewBox="0 0 42 18" fill="none" aria-hidden="true">
+                              <line x1="3" y1="15.5" x2="39" y2="15.5" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.28" stroke-linecap="round" />
+                              <path d="M3 15.5 L39 14.5 L39 15.5 Z" fill="currentColor" fill-opacity="0.18" />
+                              <line x1="3" y1="15.5" x2="39" y2="14.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+                         </svg>
+                    `;
+               }
+               if (level === 'mid') {
+                    return `
+                         <svg width="42" height="18" viewBox="0 0 42 18" fill="none" aria-hidden="true">
+                              <line x1="3" y1="15.5" x2="39" y2="15.5" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.28" stroke-linecap="round" />
+                              <path d="M3 15.5 L39 9.5 L39 15.5 Z" fill="currentColor" fill-opacity="0.18" />
+                              <line x1="3" y1="15.5" x2="39" y2="9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+                         </svg>
+                    `;
+               }
+               return `
+                    <svg width="42" height="18" viewBox="0 0 42 18" fill="none" aria-hidden="true">
+                         <line x1="5" y1="16" x2="37" y2="16" stroke="currentColor" stroke-width="1.5" stroke-opacity="0.3" stroke-linecap="round" />
+                         <path d="M9 16 L33 1.8 L33 16 Z" fill="currentColor" fill-opacity="0.24" />
+                         <line x1="9" y1="16" x2="33" y2="1.8" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" />
+                    </svg>
+               `;
+          }
+
+          // C案用：坂を登っている人のピクトグラム
+          function renderSlopeClimberPictoSvg(level, isLarge = false) {
+               const w = isLarge ? 52 : 46;
+               const h = isLarge ? 25 : 22;
+               if (level === 'good') {
+                    return `
+                         <svg width="${w}" height="${h}" viewBox="0 0 46 22" fill="none" aria-hidden="true">
+                              <path d="M4 19 L42 17.5 L42 19 Z" fill="currentColor" fill-opacity="0.2" />
+                              <line x1="4" y1="19" x2="42" y2="17.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+                              <g transform="translate(20, 4)">
+                                   <circle cx="3" cy="2" r="2" fill="currentColor" />
+                                   <path d="M3 4.5 L2.5 9.5 M2.8 6 L0.5 8.5 M2.8 6 L5.2 8 M2.5 9.5 L0.5 14 M2.5 9.5 L5 13.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                              </g>
+                         </svg>
+                    `;
+               }
+               if (level === 'mid') {
+                    return `
+                         <svg width="${w}" height="${h}" viewBox="0 0 46 22" fill="none" aria-hidden="true">
+                              <path d="M4 19.5 L42 11 L42 19.5 Z" fill="currentColor" fill-opacity="0.22" />
+                              <line x1="4" y1="19.5" x2="42" y2="11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+                              <g transform="translate(19, 2.5) rotate(8)">
+                                   <circle cx="3.5" cy="2" r="2" fill="currentColor" />
+                                   <path d="M3.2 4.5 L2.2 9.2 M3 5.8 L0.5 8.2 M3 5.8 L5.5 7.2 M2.2 9.2 L0.2 13.5 M2.2 9.2 L4.8 12.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                              </g>
+                         </svg>
+                    `;
+               }
+               return `
+                    <svg width="${w}" height="${h}" viewBox="0 0 46 22" fill="none" aria-hidden="true">
+                         <path d="M6 20 L38 4 L38 20 Z" fill="currentColor" fill-opacity="0.25" />
+                         <line x1="6" y1="20" x2="38" y2="4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+                         <g transform="translate(16, 1.5) rotate(18)">
+                              <circle cx="4" cy="2" r="2" fill="currentColor" />
+                              <path d="M3.5 4.5 L2 9 M3.2 5.6 L0.8 8 M3.2 5.6 L6 6.5 M2 9 L0 13.2 M2 9 L4.8 11.2" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+                         </g>
+                    </svg>
+               `;
+          }
+
+          // B案用：波線のみ
+          function renderSicknessPictoSvg(level) {
+               let pathD = '';
+               let strokeW = '2.3';
+               if (level === 'good') {
+                    pathD = 'M3 9 Q 12 7.5, 21 9 T 39 9';
+               } else if (level === 'mid') {
+                    pathD = 'M3 9 Q 7.5 5, 12 9 T 21 9 T 30 9 T 39 9';
+               } else {
+                    pathD = 'M2 9 Q 4.3 1, 6.6 9 T 11.2 9 T 15.8 9 T 20.4 9 T 25 9 T 29.6 9 T 34.2 9 T 38.8 9';
+                    strokeW = '2.5';
+               }
+               return `
+                    <svg width="42" height="18" viewBox="0 0 42 18" fill="none" aria-hidden="true">
+                         <path d="${pathD}" stroke="currentColor" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+               `;
+          }
+
+          // C案用：車の側面の両側に波線を描いて揺れを表現
+          function renderCarShakePictoSvg(level, isLarge = false) {
+               const w = isLarge ? 64 : 56;
+               const h = isLarge ? 24 : 21;
+               let wavesHtml = '';
+               if (level === 'good') {
+                    wavesHtml = '';
+               } else if (level === 'mid') {
+                    wavesHtml = `
+                         <path d="M12.5 5 Q 10.5 7.5 12.5 10 T 12.5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none" />
+                         <path d="M47.5 5 Q 49.5 7.5 47.5 10 T 47.5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none" />
+                    `;
+               } else {
+                    wavesHtml = `
+                         <path d="M13 4 Q 11 6.5 13 9 T 13 14 T 13 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none" />
+                         <path d="M8.5 3.5 Q 6.5 6.5 8.5 9.5 T 8.5 15.5 T 8.5 19" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none" />
+                         <path d="M4 4 Q 2 7 4 10 T 4 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.75" />
+
+                         <path d="M47 4 Q 49 6.5 47 9 T 47 14 T 47 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none" />
+                         <path d="M51.5 3.5 Q 53.5 6.5 51.5 9.5 T 51.5 15.5 T 51.5 19" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none" />
+                         <path d="M56 4 Q 58 7 56 10 T 56 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.75" />
+                    `;
+               }
+
+               return `
+                    <svg width="${w}" height="${h}" viewBox="0 0 60 22" fill="none" aria-hidden="true">
+                         ${wavesHtml}
+                         <g transform="translate(16, 3)">
+                              <path d="M4 7 L7 2.5 H20 L23.5 7 H26.5 C27.3 7 28 7.7 28 8.5 V12.5 C28 13.3 27.3 14 26.5 14 H24.5 A3 3 0 0 1 18.5 14 H9.5 A3 3 0 0 1 3.5 14 H1.5 C0.7 14 0 13.3 0 12.5 V9 C0 7.9 0.9 7 2 7 H4 Z" fill="currentColor" />
+                              <path d="M7.8 4 H13 V7 H5.8 Z M14.8 4 H19.2 L21.4 7 H14.8 Z" fill="#FFFFFF" fill-opacity="0.85" />
+                              <circle cx="6.5" cy="14" r="2.4" fill="currentColor" stroke="#FFFFFF" stroke-width="1.1" />
+                              <circle cx="21.5" cy="14" r="2.4" fill="currentColor" stroke="#FFFFFF" stroke-width="1.1" />
+                         </g>
+                    </svg>
+               `;
+          }
+
+          /* 検索画面のピクトグラムをB案・C案と統一して描画 */
+          function renderSearchScreenPictos(pattern) {
+               const sickBox = document.getElementById('search-picto-sickness');
+               const crowdBox = document.getElementById('search-picto-crowding');
+               const slopeBox = document.getElementById('search-picto-slope');
+               if (!sickBox || !crowdBox || !slopeBox) return;
+
+               if (pattern === 'c') {
+                    sickBox.innerHTML = renderCarShakePictoSvg('mid', false);
+                    crowdBox.innerHTML = renderCrowdingPictoSvg('mid', false);
+                    slopeBox.innerHTML = renderSlopeClimberPictoSvg('mid', false);
+               } else {
+                    sickBox.innerHTML = renderSicknessPictoSvg('mid');
+                    crowdBox.innerHTML = renderCrowdingPictoSvg('mid', false);
+                    slopeBox.innerHTML = renderSlopePictoSvg('mid');
+               }
+          }
+
+          /* A案 / B案 / C案 切替 */
+          function setUiPattern(pattern) {
+               currentPattern = pattern;
+               document.body.classList.remove('theme-b', 'theme-c');
+               if (pattern === 'b') document.body.classList.add('theme-b');
+               if (pattern === 'c') document.body.classList.add('theme-c');
+
+               document.getElementById('btn-pattern-a').classList.toggle('active', pattern === 'a');
+               document.getElementById('btn-pattern-b').classList.toggle('active', pattern === 'b');
+               document.getElementById('btn-pattern-c').classList.toggle('active', pattern === 'c');
+
+               // 検索画面のピクトグラムもB案・C案に完全同期
+               renderSearchScreenPictos(pattern);
+
+               const destInput = document.getElementById('input-dest');
+               const mapDestLabel = document.getElementById('map-dest-label');
+
+               if (pattern === 'b' || pattern === 'c') {
+                    routesData = [...routesDataB];
+                    if (destInput && destInput.value === '〇〇病院') destInput.value = '八景島駅';
+                    if (mapDestLabel) mapDestLabel.textContent = '八景島駅';
+                    document.getElementById('sub-sickness').textContent = 'カーブや揺れの少ない車両・バスを選ぶ';
+                    document.getElementById('sub-crowding').textContent = '混雑の少ない路線や乗り換えを選ぶ';
+                    document.getElementById('sub-slope').textContent = '上り坂や階段の少ない道を選ぶ';
+                    document.getElementById('results-footnote').textContent = '数値は例です。時刻は運行情報または時刻表から計算します。';
+               } else {
+                    routesData = [...routesDataA];
+                    if (destInput && destInput.value === '八景島駅') destInput.value = '〇〇病院';
+                    if (mapDestLabel) mapDestLabel.textContent = '〇〇病院';
+                    document.getElementById('sub-sickness').textContent = 'カーブや揺れの少ないバスを選ぶ';
+                    document.getElementById('sub-crowding').textContent = '混雑の少ない時間帯や移動手段を選ぶ';
+                    document.getElementById('sub-slope').textContent = '上り坂の少ない道を歩く';
+                    document.getElementById('results-footnote').textContent = '数値は例です。時刻はバスの現在位置または時刻表から計算します。';
+               }
+
+               const orig = document.getElementById('input-origin').value.split('（')[0] || "現在地";
+               const dest = destInput.value || "目的地";
+               document.getElementById('results-title').textContent = `${orig} → ${dest}`;
+               renderResults();
+
+               if (document.getElementById('screen-detail').classList.contains('active')) {
+                    const minDuration = Math.min(...routesData.map(r => r.duration));
+                    const minFare = Math.min(...routesData.map(r => r.fare));
+                    const targetRoute = (currentDetailRoute && routesData.find(r => r.id === currentDetailRoute.id)) || routesData[0];
+                    openDetail(targetRoute, minDuration, minFare);
+               }
+          }
+
+          function showScreen(id) {
+               document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+               document.getElementById(id).classList.add('active');
+          }
+
+          function setDest(name) {
+               document.getElementById('input-dest').value = name;
+          }
+
+          function swapLocations() {
+               const origInput = document.getElementById('input-origin');
+               const destInput = document.getElementById('input-dest');
+               const temp = origInput.value;
+               origInput.value = destInput.value;
+               destInput.value = temp;
+          }
+
+          function togglePref(key) {
+               prefs[key] = !prefs[key];
+               const card = document.getElementById('card-' + key);
+               card.classList.toggle('checked', prefs[key]);
+          }
+
+          function togglePrefAndRefresh(key) {
+               togglePref(key);
+               renderResults();
+          }
+
+          function goToResults() {
+               const orig = document.getElementById('input-origin').value.split('（')[0] || "現在地";
+               const dest = document.getElementById('input-dest').value || "目的地";
+               const timeLabel = document.getElementById('input-time').value || "今すぐ出発";
+               document.getElementById('results-title').textContent = `${orig} → ${dest}`;
+               const subEl = document.getElementById('results-subtitle');
+               if (subEl) subEl.textContent = `${timeLabel}・候補${routesData.length}件`;
+               renderResults();
+               showScreen('screen-results');
+          }
+
+          function renderResults() {
+               ['sickness', 'crowding', 'slope'].forEach(key => {
+                    const pill = document.getElementById('pill-' + key);
+                    pill.classList.toggle('inactive', !prefs[key]);
+               });
+
+               const minDuration = Math.min(...routesData.map(r => r.duration));
+               const minFare = Math.min(...routesData.map(r => r.fare));
+
+               const sorted = [...routesData].sort((a, b) => {
+                    const scoreA = (prefs.sickness ? a.sickness.score * 10 : 0)
+                         + (prefs.crowding ? a.crowding.score * 10 : 0)
+                         + (prefs.slope ? a.slope.score * 10 : 0)
+                         + a.duration * 0.2;
+                    const scoreB = (prefs.sickness ? b.sickness.score * 10 : 0)
+                         + (prefs.crowding ? b.crowding.score * 10 : 0)
+                         + (prefs.slope ? b.slope.score * 10 : 0)
+                         + b.duration * 0.2;
+                    return scoreA - scoreB;
+               });
+
+               const container = document.getElementById('route-list');
+               container.innerHTML = '';
+
+               sorted.forEach((route, index) => {
+                    const isBest = index === 0 && (prefs.sickness || prefs.crowding || prefs.slope);
+                    const isFastest = route.duration === minDuration;
+                    const diffMin = route.duration - minDuration;
+                    const diffFare = route.fare - minFare;
+
+                    const diffTextParts = [];
+                    if (diffMin > 0) diffTextParts.push(`+${diffMin}分`);
+                    if (diffFare > 0) diffTextParts.push(`+${diffFare}円`);
+                    const diffHtml = diffTextParts.length > 0
+                         ? `<span class="diff-text">最短より ${diffTextParts.join('・')}</span>`
+                         : '';
+
+                    const card = document.createElement('div');
+                    card.onclick = () => openDetail(route, minDuration, minFare);
+
+                    if (currentPattern === 'c') {
+                         // C案：B案と同じ箱サイズ（3等分）でピクトグラムのみを大きめに表示
+                         let badgeHtml = '';
+                         if (isBest) {
+                              badgeHtml = `<span class="tag-badge tag-best"><i class="bi bi-emoji-smile-fill picto smile-icon-lg"></i><span>いちばんラク</span></span>`;
+                         } else if (isFastest) {
+                              badgeHtml = `<span class="tag-badge tag-fast"><span>最短</span></span>`;
+                         }
+
+                         card.className = 'route-card';
+                         card.innerHTML = `
+            <div class="card-top-row">
+              <div class="card-left-head">
+                <span class="duration-big">${route.duration}分</span>
+                ${badgeHtml}
+              </div>
+              <span class="time-range"><i class="bi bi-clock picto"></i><span>${route.timeRange}</span></span>
+            </div>
+
+            <div class="visual-metrics-grid">
+              <div class="v-metric-box level-${route.sickness.level}" aria-label="揺れ・酔い：${route.sickness.label}">
+                <div class="v-metric-graphic">${renderCarShakePictoSvg(route.sickness.level, true)}</div>
+              </div>
+              <div class="v-metric-box level-${route.crowding.level}" aria-label="混雑度：${route.crowding.label}">
+                <div class="v-metric-graphic">${renderCrowdingPictoSvg(route.crowding.level, true)}</div>
+              </div>
+              <div class="v-metric-box level-${route.slope.level}" aria-label="坂の急さ：${route.slope.label}">
+                <div class="v-metric-graphic">${renderSlopeClimberPictoSvg(route.slope.level, true)}</div>
+              </div>
+            </div>
+
+            <div class="card-footer-meta">
+              <div class="reason-line"><i class="bi bi-info-circle picto"></i><span>${route.reason}</span></div>
+              <div class="fare-diff-group">
+                <span class="fare-text">${route.fare}円</span>
+                ${diffHtml}
+              </div>
+            </div>
+          `;
+                    } else if (currentPattern === 'b') {
+                         // B案：ラベル付きピクトグラム・3等分グリッド
+                         let badgeHtml = '';
+                         if (isBest) {
+                              badgeHtml = `<span class="tag-badge tag-best"><i class="bi bi-emoji-smile-fill picto smile-icon-lg"></i><span>いちばんラク</span></span>`;
+                         } else if (isFastest) {
+                              badgeHtml = `<span class="tag-badge tag-fast"><span>最短</span></span>`;
+                         }
+
+                         card.className = 'route-card';
+                         card.innerHTML = `
+            <div class="card-top-row">
+              <div class="card-left-head">
+                <span class="duration-big">${route.duration}分</span>
+                ${badgeHtml}
+              </div>
+              <span class="time-range"><i class="bi bi-clock picto"></i><span>${route.timeRange}</span></span>
+            </div>
+
+            <div class="visual-metrics-grid">
+              <div class="v-metric-box level-${route.sickness.level}">
+                <div class="v-metric-header">揺れ・酔い</div>
+                <div class="v-metric-graphic">${renderSicknessPictoSvg(route.sickness.level)}</div>
+                <div class="v-metric-label">${route.sickness.label}</div>
+              </div>
+              <div class="v-metric-box level-${route.crowding.level}">
+                <div class="v-metric-header">混雑度</div>
+                <div class="v-metric-graphic">${renderCrowdingPictoSvg(route.crowding.level)}</div>
+                <div class="v-metric-label">${route.crowding.label}</div>
+              </div>
+              <div class="v-metric-box level-${route.slope.level}">
+                <div class="v-metric-header">坂の急さ</div>
+                <div class="v-metric-graphic">${renderSlopePictoSvg(route.slope.level)}</div>
+                <div class="v-metric-label">${route.slope.label}</div>
+              </div>
+            </div>
+
+            <div class="card-footer-meta">
+              <div class="reason-line"><i class="bi bi-info-circle picto"></i><span>${route.reason}</span></div>
+              <div class="fare-diff-group">
+                <span class="fare-text">${route.fare}円</span>
+                ${diffHtml}
+              </div>
+            </div>
+          `;
+                    } else {
+                         // A案：シンプル・テキストバッジ中心のオリジナルレイアウト
+                         let badgeHtml = '<span></span>';
+                         if (isBest) {
+                              badgeHtml = `<span class="tag-badge tag-best">いちばんラク</span>`;
+                         } else if (isFastest) {
+                              badgeHtml = `<span class="tag-badge tag-fast">最短</span>`;
+                         }
+
+                         card.className = `route-card ${isBest ? 'recommended' : ''}`;
+                         card.innerHTML = `
+            <div class="card-top">
+              ${badgeHtml}
+              <span class="time-range">${route.timeRange}</span>
+            </div>
+            <div class="card-main-metrics">
+              <span class="duration-big">${route.duration}分</span>
+              <span class="fare-text">${route.fare}円</span>
+              ${diffHtml}
+            </div>
+            <div class="metrics-pills">
+              <span class="metric-pill level-${route.sickness.level}">酔い：${route.sickness.label}</span>
+              <span class="metric-pill level-${route.crowding.level}">混雑：${route.crowding.label}</span>
+              <span class="metric-pill level-${route.slope.level}">坂：${route.slope.label}</span>
+            </div>
+            <div class="reason-line">${route.reason}</div>
+          `;
+                    }
+
+                    container.appendChild(card);
+               });
+          }
+
+          function getStepIconClass(type) {
+               if (type === 'walk') return 'bi-person-walking';
+               if (type === 'wait') return 'bi-hourglass-split';
+               if (type === 'train') return 'bi-train-front-fill';
+               return 'bi-bus-front-fill';
+          }
+
+          function openDetail(route, minDuration, minFare) {
+               currentDetailRoute = route;
+               const diffMin = route.duration - minDuration;
+               const diffFare = route.fare - minFare;
+               const diffTextParts = [];
+               if (diffMin > 0) diffTextParts.push(`+${diffMin}分`);
+               if (diffFare > 0) diffTextParts.push(`+${diffFare}円`);
+               const diffHtml = diffTextParts.length > 0
+                    ? `<span class="diff-text">最短より ${diffTextParts.join('・')}</span>`
+                    : '';
+
+               let timelineHtml = '';
+               if (currentPattern === 'c') {
+                    // C案：文字バッジ（「歩く」「電車」など）を廃止し、丸型ピクトグラム＋区間線（実線/破線/点線）で接続
+                    const stepsHtml = route.steps.map((s, idx) => {
+                         const isLast = idx === route.steps.length - 1;
+                         const connectorHtml = isLast
+                              ? ''
+                              : `<div class="c-connector-line line-${s.type}"></div>`;
+                         return `
+                              <div class="c-step-row">
+                                   <div class="c-track-col">
+                                        <div class="c-node-circle type-${s.type}" aria-label="${s.badge}">
+                                             <i class="bi ${getStepIconClass(s.type)}"></i>
+                                        </div>
+                                        ${connectorHtml}
+                                   </div>
+                                   <div class="c-step-content">
+                                        <div class="step-title">${s.title}</div>
+                                        <div class="step-sub">${s.sub}</div>
+                                   </div>
+                              </div>
+                         `;
+                    }).join('');
+                    timelineHtml = `<div class="c-timeline">${stepsHtml}</div>`;
+               } else {
+                    const stepsHtml = route.steps.map(s => `
+                         <div class="step-row">
+                              <span class="step-badge step-${s.type}"><i class="bi ${getStepIconClass(s.type)} picto"></i><span>${s.badge}</span></span>
+                              <div>
+                                   <div class="step-title">${s.title}</div>
+                                   <div class="step-sub">${s.sub}</div>
+                              </div>
+                         </div>
+                    `).join('');
+                    timelineHtml = `<div class="timeline">${stepsHtml}</div>`;
+               }
+
+               const detailContent = document.getElementById('detail-content');
+               detailContent.innerHTML = `
+      <div class="detail-metrics-header">
+        <span class="duration-big" style="font-size:25px;">${route.duration}分</span>
+        <span class="fare-text" style="font-size:14px;">${route.fare}円</span>
+        ${diffHtml}
+      </div>
+      <div style="font-size:13px; color:var(--text-sub);">${route.timeRange.replace('→', '出発 →')} 到着</div>
+      ${timelineHtml}
+      <div class="summary-box"><i class="bi bi-lightbulb-fill picto" style="color:var(--primary); font-size:15px; margin-top:2px;"></i><span>${route.summary}</span></div>
+    `;
+               detailContent.scrollTop = 0;
+               setSheetMinimized(false);
+               showScreen('screen-detail');
+               requestAnimationFrame(() => resetMapPosition());
+          }
+
+          function startNavigation() {
+               const toast = document.getElementById('toast');
+               toast.classList.add('show');
+               setTimeout(() => toast.classList.remove('show'), 2500);
+          }
+
+          /* ==========================================================
+             1. 地図のスクロール（ドラッグ散策＆ズーム）制御
+             ========================================================== */
+          const mapPanState = { x: -380, y: -330, scale: 1 };
+
+          function clampMapCoords(x, y, scale) {
+               const viewport = document.getElementById('map-viewport');
+               const vw = (viewport && viewport.clientWidth) || 400;
+               const vh = (viewport && viewport.clientHeight) || 700;
+               const mapSize = 1200 * scale;
+               const minX = Math.min(0, vw - mapSize);
+               const minY = Math.min(0, vh - mapSize);
+               return {
+                    x: Math.max(minX, Math.min(0, x)),
+                    y: Math.max(minY, Math.min(0, y))
+               };
+          }
+
+          function applyMapTransform() {
+               const canvas = document.getElementById('map-canvas');
+               if (canvas) {
+                    canvas.style.transform = `translate3d(${mapPanState.x}px, ${mapPanState.y}px, 0) scale(${mapPanState.scale})`;
+               }
+          }
+
+          function resetMapPosition() {
+               const viewport = document.getElementById('map-viewport');
+               const vw = viewport ? viewport.clientWidth : 400;
+               mapPanState.scale = 1;
+               mapPanState.x = Math.round(vw / 2 - 585);
+               mapPanState.y = -325;
+               applyMapTransform();
+          }
+
+          function zoomMap(delta) {
+               const viewport = document.getElementById('map-viewport');
+               const vw = (viewport && viewport.clientWidth) || 400;
+               const vh = (viewport && viewport.clientHeight) || 700;
+               const cx = vw / 2;
+               const cy = vh * 0.35;
+
+               const oldScale = mapPanState.scale;
+               const newScale = Math.max(0.6, Math.min(2.2, +(oldScale + delta).toFixed(2)));
+               if (newScale === oldScale) return;
+
+               const ratio = newScale / oldScale;
+               const nextX = cx - (cx - mapPanState.x) * ratio;
+               const nextY = cy - (cy - mapPanState.y) * ratio;
+               const clamped = clampMapCoords(nextX, nextY, newScale);
+
+               mapPanState.scale = newScale;
+               mapPanState.x = clamped.x;
+               mapPanState.y = clamped.y;
+               applyMapTransform();
+          }
+
+          (function initMapPanGesture() {
+               const viewport = document.getElementById('map-viewport');
+               let isPanning = false;
+               let startX = 0;
+               let startY = 0;
+               let origX = 0;
+               let origY = 0;
+               let pinchStartDist = 0;
+               let pinchStartScale = 1;
+
+               function startPan(cx, cy) {
+                    isPanning = true;
+                    startX = cx;
+                    startY = cy;
+                    origX = mapPanState.x;
+                    origY = mapPanState.y;
+               }
+
+               function movePan(cx, cy) {
+                    if (!isPanning) return;
+                    const next = clampMapCoords(origX + (cx - startX), origY + (cy - startY), mapPanState.scale);
+                    mapPanState.x = next.x;
+                    mapPanState.y = next.y;
+                    applyMapTransform();
+               }
+
+               function endPan() {
+                    isPanning = false;
+               }
+
+               viewport.addEventListener('touchstart', e => {
+                    if (e.target.closest('.map-controls') || e.target.closest('.map-zoom-stack')) return;
+                    if (e.touches.length === 2) {
+                         isPanning = false;
+                         const dx = e.touches[0].clientX - e.touches[1].clientX;
+                         const dy = e.touches[0].clientY - e.touches[1].clientY;
+                         pinchStartDist = Math.hypot(dx, dy);
+                         pinchStartScale = mapPanState.scale;
+                    } else if (e.touches.length === 1) {
+                         startPan(e.touches[0].clientX, e.touches[0].clientY);
+                    }
+               }, { passive: true });
+
+               viewport.addEventListener('touchmove', e => {
+                    if (e.touches.length === 2 && pinchStartDist > 0) {
+                         const dx = e.touches[0].clientX - e.touches[1].clientX;
+                         const dy = e.touches[0].clientY - e.touches[1].clientY;
+                         const dist = Math.hypot(dx, dy);
+                         const targetScale = Math.max(0.6, Math.min(2.2, pinchStartScale * (dist / pinchStartDist)));
+                         zoomMap(targetScale - mapPanState.scale);
+                    } else if (e.touches.length === 1 && isPanning) {
+                         movePan(e.touches[0].clientX, e.touches[0].clientY);
+                    }
+               }, { passive: true });
+
+               viewport.addEventListener('touchend', () => {
+                    pinchStartDist = 0;
+                    endPan();
+               });
+
+               viewport.addEventListener('wheel', e => {
+                    e.preventDefault();
+                    zoomMap(e.deltaY < 0 ? 0.15 : -0.15);
+               }, { passive: false });
+
+               viewport.addEventListener('mousedown', e => {
+                    if (e.target.closest('.map-controls') || e.target.closest('.map-zoom-stack')) return;
+                    startPan(e.clientX, e.clientY);
+                    const onMouseMove = ev => movePan(ev.clientX, ev.clientY);
+                    const onMouseUp = () => {
+                         window.removeEventListener('mousemove', onMouseMove);
+                         window.removeEventListener('mouseup', onMouseUp);
+                         endPan();
+                    };
+                    window.addEventListener('mousemove', onMouseMove);
+                    window.addEventListener('mouseup', onMouseUp);
+               });
+          })();
+
+          /* ==========================================================
+             2. ルート詳細画面のボトムシート開閉・スワイプ制御
+             ========================================================== */
+          let isSheetMinimized = false;
+
+          function setSheetMinimized(minimized) {
+               isSheetMinimized = minimized;
+               const sheet = document.getElementById('detail-sheet');
+               const toggleBtn = document.getElementById('btn-sheet-toggle');
+               sheet.style.transform = '';
+               sheet.classList.toggle('minimized', minimized);
+               if (toggleBtn) {
+                    toggleBtn.textContent = minimized ? 'ルート詳細を表示' : '地図を広く見る';
+               }
+          }
+
+          function toggleDetailSheet() {
+               setSheetMinimized(!isSheetMinimized);
+          }
+
+          (function initBottomSheetGesture() {
+               const sheet = document.getElementById('detail-sheet');
+               const handle = document.getElementById('sheet-handle-area');
+               const body = document.getElementById('detail-content');
+
+               let startY = 0;
+               let currentDeltaY = 0;
+               let isDragging = false;
+               let startTime = 0;
+
+               function getMaxTranslate() {
+                    return Math.max(120, sheet.offsetHeight - 172);
+               }
+
+               function onDragStart(clientY) {
+                    isDragging = true;
+                    startY = clientY;
+                    currentDeltaY = 0;
+                    startTime = Date.now();
+                    sheet.classList.add('dragging');
+               }
+
+               function onDragMove(clientY) {
+                    if (!isDragging) return;
+                    const rawDelta = clientY - startY;
+                    const maxT = getMaxTranslate();
+                    const baseOffset = isSheetMinimized ? maxT : 0;
+                    let nextOffset = baseOffset + rawDelta;
+                    if (nextOffset < 0) nextOffset = nextOffset * 0.25;
+                    if (nextOffset > maxT) nextOffset = maxT + (nextOffset - maxT) * 0.25;
+
+                    currentDeltaY = rawDelta;
+                    sheet.style.transform = `translateY(${nextOffset}px)`;
+               }
+
+               function onDragEnd() {
+                    if (!isDragging) return;
+                    isDragging = false;
+                    sheet.classList.remove('dragging');
+                    sheet.style.transform = '';
+
+                    const elapsed = Date.now() - startTime;
+                    if (Math.abs(currentDeltaY) < 6 && elapsed < 250) {
+                         toggleDetailSheet();
+                         return;
+                    }
+
+                    if (!isSheetMinimized && currentDeltaY > 55) {
+                         setSheetMinimized(true);
+                    } else if (isSheetMinimized && currentDeltaY < -45) {
+                         setSheetMinimized(false);
+                    } else {
+                         setSheetMinimized(isSheetMinimized);
+                    }
+               }
+
+               handle.addEventListener('touchstart', e => onDragStart(e.touches[0].clientY), { passive: true });
+               handle.addEventListener('touchmove', e => onDragMove(e.touches[0].clientY), { passive: true });
+               handle.addEventListener('touchend', onDragEnd);
+
+               handle.addEventListener('mousedown', e => {
+                    onDragStart(e.clientY);
+                    const onMouseMove = ev => onDragMove(ev.clientY);
+                    const onMouseUp = () => {
+                         window.removeEventListener('mousemove', onMouseMove);
+                         window.removeEventListener('mouseup', onMouseUp);
+                         onDragEnd();
+                    };
+                    window.addEventListener('mousemove', onMouseMove);
+                    window.addEventListener('mouseup', onMouseUp);
+               });
+
+               let listTouchStartY = 0;
+               let pullingSheetFromList = false;
+
+               body.addEventListener('touchstart', e => {
+                    listTouchStartY = e.touches[0].clientY;
+                    pullingSheetFromList = false;
+               }, { passive: true });
+
+               body.addEventListener('touchmove', e => {
+                    const y = e.touches[0].clientY;
+                    const dy = y - listTouchStartY;
+
+                    if (isSheetMinimized && dy < -10) {
+                         setSheetMinimized(false);
+                         return;
+                    }
+
+                    if (!isSheetMinimized && body.scrollTop <= 0 && dy > 8) {
+                         if (!pullingSheetFromList) {
+                              pullingSheetFromList = true;
+                              onDragStart(y);
+                         } else {
+                              onDragMove(y);
+                         }
+                    }
+               }, { passive: true });
+
+               body.addEventListener('touchend', () => {
+                    if (pullingSheetFromList) {
+                         pullingSheetFromList = false;
+                         onDragEnd();
+                    }
+               });
+          })();
+
+          /* ==========================================================
+             3. 循環（ループ）式ドラムロール時刻ピッカー
+             ========================================================== */
+          const ITEM_HEIGHT = 40;
+          const LOOP_SETS = 5;
+          const daysList = ['今日', '明日'];
+
+          function buildStaticWheelColumn(el, items, onSelect) {
+               el.innerHTML = '';
+               items.forEach((label, idx) => {
+                    const div = document.createElement('div');
+                    div.className = 'wheel-item';
+                    div.textContent = label;
+                    div.onclick = () => {
+                         el.scrollTo({ top: idx * ITEM_HEIGHT, behavior: 'smooth' });
+                    };
+                    el.appendChild(div);
+               });
+
+               let scrollTimer = null;
+               el.addEventListener('scroll', () => {
+                    const idx = Math.round(el.scrollTop / ITEM_HEIGHT);
+                    const clampedIdx = Math.max(0, Math.min(items.length - 1, idx));
+                    Array.from(el.children).forEach((child, i) => {
+                         child.classList.toggle('selected', i === clampedIdx);
+                    });
+                    clearTimeout(scrollTimer);
+                    scrollTimer = setTimeout(() => {
+                         onSelect(clampedIdx);
+                    }, 60);
+               }, { passive: true });
+          }
+
+          function buildLoopWheelColumn(el, items, onSelect) {
+               el.innerHTML = '';
+               const baseCount = items.length;
+               const centerSetOffset = Math.floor(LOOP_SETS / 2) * baseCount;
+
+               for (let s = 0; s < LOOP_SETS; s++) {
+                    items.forEach((label, idx) => {
+                         const absIndex = s * baseCount + idx;
+                         const div = document.createElement('div');
+                         div.className = 'wheel-item';
+                         div.textContent = label;
+                         div.onclick = () => {
+                              el.scrollTo({ top: absIndex * ITEM_HEIGHT, behavior: 'smooth' });
+                         };
+                         el.appendChild(div);
+                    });
+               }
+
+               let scrollTimer = null;
+               let isAdjusting = false;
+
+               el.addEventListener('scroll', () => {
+                    if (isAdjusting) return;
+
+                    const rawIndex = Math.round(el.scrollTop / ITEM_HEIGHT);
+                    const modValue = ((rawIndex % baseCount) + baseCount) % baseCount;
+
+                    Array.from(el.children).forEach((child, i) => {
+                         child.classList.toggle('selected', i === rawIndex);
+                    });
+
+                    clearTimeout(scrollTimer);
+                    scrollTimer = setTimeout(() => {
+                         const targetAbsIndex = centerSetOffset + modValue;
+                         if (rawIndex < baseCount || rawIndex >= (LOOP_SETS - 1) * baseCount) {
+                              isAdjusting = true;
+                              el.style.scrollSnapType = 'none';
+                              el.scrollTop = targetAbsIndex * ITEM_HEIGHT;
+                              Array.from(el.children).forEach((child, i) => {
+                                   child.classList.toggle('selected', i === targetAbsIndex);
+                              });
+                              requestAnimationFrame(() => {
+                                   el.style.scrollSnapType = 'y mandatory';
+                                   isAdjusting = false;
+                              });
+                         }
+                         onSelect(modValue);
+                    }, 80);
+               }, { passive: true });
+          }
+
+          function initTimeWheels() {
+               const dayEl = document.getElementById('wheel-day');
+               const hourEl = document.getElementById('wheel-hour');
+               const minEl = document.getElementById('wheel-minute');
+
+               const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+               const minutes = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+
+               buildStaticWheelColumn(dayEl, daysList, idx => { timeState.dayIndex = idx; });
+               buildLoopWheelColumn(hourEl, hours, val => { timeState.hour = val; });
+               buildLoopWheelColumn(minEl, minutes, val => { timeState.minute = val; });
+          }
+
+          function syncWheelPositions(smooth = false) {
+               const behavior = smooth ? 'smooth' : 'auto';
+               const dayEl = document.getElementById('wheel-day');
+               const hourEl = document.getElementById('wheel-hour');
+               const minEl = document.getElementById('wheel-minute');
+
+               const centerHourIndex = Math.floor(LOOP_SETS / 2) * 24 + timeState.hour;
+               const centerMinIndex = Math.floor(LOOP_SETS / 2) * 60 + timeState.minute;
+
+               dayEl.scrollTo({ top: timeState.dayIndex * ITEM_HEIGHT, behavior });
+               hourEl.scrollTo({ top: centerHourIndex * ITEM_HEIGHT, behavior });
+               minEl.scrollTo({ top: centerMinIndex * ITEM_HEIGHT, behavior });
+
+               [
+                    [dayEl, timeState.dayIndex],
+                    [hourEl, centerHourIndex],
+                    [minEl, centerMinIndex]
+               ].forEach(([el, activeIdx]) => {
+                    Array.from(el.children).forEach((child, i) => {
+                         child.classList.toggle('selected', i === activeIdx);
+                    });
+               });
+          }
+
+          function openTimePicker() {
+               if (timeState.isNow) {
+                    const now = new Date();
+                    timeState.dayIndex = 0;
+                    timeState.hour = now.getHours();
+                    timeState.minute = now.getMinutes();
+               }
+               document.getElementById('time-picker-backdrop').classList.add('open');
+               document.getElementById('time-picker-sheet').classList.add('open');
+               requestAnimationFrame(() => syncWheelPositions(false));
+          }
+
+          function closeTimePicker() {
+               document.getElementById('time-picker-backdrop').classList.remove('open');
+               document.getElementById('time-picker-sheet').classList.remove('open');
+          }
+
+          function selectNowDeparture() {
+               timeState.isNow = true;
+               document.getElementById('input-time').value = '今すぐ出発';
+               closeTimePicker();
+          }
+
+          function confirmTimePicker() {
+               timeState.isNow = false;
+               const dayLabel = daysList[timeState.dayIndex];
+               const hh = String(timeState.hour).padStart(2, '0');
+               const mm = String(timeState.minute).padStart(2, '0');
+               document.getElementById('input-time').value = `${dayLabel} ${hh}:${mm} 出発`;
+               closeTimePicker();
+          }
+
+          /* ==========================================================
+             4. 開発者モード（ソースコード表示・コピー）
+             ========================================================== */
+          function openDevModal() {
+               const textarea = document.getElementById('dev-code-textarea');
+               textarea.value = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+               document.getElementById('dev-overlay').classList.add('open');
+          }
+
+          function closeDevModal() {
+               document.getElementById('dev-overlay').classList.remove('open');
+          }
+
+          function copySourceCode() {
+               const textarea = document.getElementById('dev-code-textarea');
+               const btn = document.getElementById('dev-copy-btn');
+               textarea.select();
+               if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(textarea.value).then(() => {
+                         btn.textContent = 'コピー完了！';
+                         setTimeout(() => { btn.textContent = 'コードをコピー'; }, 2000);
+                    });
+               } else {
+                    document.execCommand('copy');
+                    btn.textContent = 'コピー完了！';
+                    setTimeout(() => { btn.textContent = 'コードをコピー'; }, 2000);
+               }
+          }
+
+          // 初期化
+          renderSearchScreenPictos(currentPattern);
+          initTimeWheels();
+          resetMapPosition();
+     </script>
+</body>
+
+</html>
